@@ -3,14 +3,19 @@ from __future__ import annotations
 import functools
 import inspect
 import typing
-from dataclasses import _MISSING_TYPE, MISSING
+from dataclasses import MISSING
 from enum import Enum
 from logging import getLogger as get_logger
 from typing import Any, Callable, TypeVar, Union, overload
 
 from typing_extensions import TypeAlias
 
-from simple_parsing.utils import DataclassT, is_dataclass_instance, is_dataclass_type
+from simple_parsing.utils import (
+    _MISSING_TYPE,
+    DataclassT,
+    is_dataclass_instance,
+    is_dataclass_type,
+)
 
 logger = get_logger(__name__)
 

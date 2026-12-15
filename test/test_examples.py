@@ -18,7 +18,7 @@ from typing import Callable
 
 import pytest
 
-from .testutils import needs_yaml
+from .testutils import adapt_expected_help_to_python_version, needs_yaml
 
 expected = ""
 
@@ -46,9 +46,13 @@ def assert_equals_stdout(capsys):
         return "".join(string.split())
 
     def should_equal(expected: str, file_path: str):
-        if "optional arguments" in expected and sys.version_info >= (3, 10):
-            expected = expected.replace("optional arguments", "options")
+        expected = adapt_expected_help_to_python_version(expected)
         out = capsys.readouterr().out
+        if sys.version_info >= (3, 14):
+            # Python 3.14+ uses `python -m <module>` as the default `prog` for scripts that are run
+            # as modules (which is what we do with `runpy.run_module` below).
+            module_name = Path(file_path).with_suffix("").as_posix().replace("/", ".")
+            out = out.replace(f"python -m {module_name}", Path(file_path).name)
         # assert strip(out) == strip(expected), file_path
         # assert out == expected, file_path
         out_lines = out.splitlines(keepends=False)
