@@ -8,6 +8,8 @@ from typing import Callable
 
 import pytest
 
+from simple_parsing.utils import _MISSING_TYPE
+
 
 @dataclass
 class Value:
@@ -35,7 +37,7 @@ class Wrapped:
     ],
 )
 def test_defaults_from_field_default_factory_show_in_help(
-    default_factory: Callable[[], Wrapped] | dataclasses._MISSING_TYPE,
+    default_factory: Callable[[], Wrapped] | _MISSING_TYPE,
     expected_default_in_help_str: int,
 ):
     """When using a functools.partial as the default factory for a field, we want to be able to

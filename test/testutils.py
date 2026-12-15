@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import shlex
 import string
 import sys
@@ -73,6 +74,44 @@ def raises_unrecognized_args(*args: str):
         yield
 
 
+def _merge_repeated_metavars(line: str) -> str:
+    """Rewrites an option invocation like `-a int, --a int` into `-a, --a int`.
+
+    Starting with Python 3.13, argparse only shows the metavar once, after the last option string.
+    """
+    stripped = line.lstrip()
+    if not stripped.startswith("-"):
+        return line
+    indent = line[: len(line) - len(stripped)]
+    # The help text (if on the same line) is separated from the invocation by 2+ spaces.
+    invocation, sep, help_text = stripped.partition("  ")
+    parts = re.split(r", (?=-)", invocation)
+    if len(parts) < 2:
+        return line
+    option_strings, _, metavars = zip(*(part.partition(" ") for part in parts))
+    if len(set(metavars)) != 1 or not metavars[0]:
+        return line
+    return indent + ", ".join(option_strings) + " " + metavars[0] + sep + help_text
+
+
+def adapt_expected_help_to_python_version(expected: str) -> str:
+    """Adapts help text written for older Python versions to the format of the current one."""
+    if sys.version_info >= (3, 10):
+        expected = expected.replace("optional arguments", "options")
+    if sys.version_info >= (3, 13):
+        expected = "\n".join(_merge_repeated_metavars(line) for line in expected.split("\n"))
+    return expected
+
+
+def normalize_whitespace(text: str) -> str:
+    """Collapses all runs of whitespace into a single space.
+
+    Useful to check if a fragment is in a help string, independently of the column alignment, which
+    changes between Python versions.
+    """
+    return " ".join(text.split())
+
+
 def assert_help_output_equals(actual: str, expected: str) -> None:
     # Replace the start with `prog`, since the test runner might not always be
     # `pytest`, could also be __main__ when debugging with VSCode
@@ -81,8 +120,7 @@ def assert_help_output_equals(actual: str, expected: str) -> None:
         expected = expected.replace("usage: pytest", f"usage: {prog}")
     remove = string.punctuation + string.whitespace
 
-    if "optional arguments" in expected and sys.version_info[:2] >= (3, 10):
-        expected = expected.replace("optional arguments", "options")
+    expected = adapt_expected_help_to_python_version(expected)
 
     actual_str = "".join(actual.split())
     actual_str = actual.translate(str.maketrans("", "", remove))

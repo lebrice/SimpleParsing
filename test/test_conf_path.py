@@ -44,7 +44,8 @@ def test_pass_invalid_value_to_add_config_path_arg(tmp_path: Path, conf_arg_name
         json.dump({"foo": "bee"}, f)
 
     parser = ArgumentParser(BarConf, add_config_path_arg=conf_arg_name)
-    with pytest.raises(ValueError):
+    # NOTE: argparse raises a TypeError instead of a ValueError starting with Python 3.14.
+    with pytest.raises((ValueError, TypeError)):
         parser.parse_args([f"--{conf_arg_name}", str(conf_path)])
 
 

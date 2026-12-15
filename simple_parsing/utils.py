@@ -15,7 +15,7 @@ import typing
 from collections import OrderedDict, defaultdict
 from collections import abc as c_abc
 from collections.abc import Container, Iterable, Mapping, MutableMapping
-from dataclasses import _MISSING_TYPE, MISSING, Field
+from dataclasses import MISSING, Field
 from enum import Enum
 from logging import getLogger
 from typing import (
@@ -29,6 +29,13 @@ from typing import (
 )
 
 from typing_extensions import Literal, Protocol, TypeGuard, get_args, get_origin
+
+if sys.version_info >= (3, 15):
+    # Python 3.15 made `dataclasses.MISSING` a PEP 661 sentinel and removed `_MISSING_TYPE`.
+    # NOTE: Compare against `MISSING` with `is`, not with `isinstance` checks on this type.
+    _MISSING_TYPE = type(MISSING)
+else:
+    from dataclasses import _MISSING_TYPE
 
 # There are cases where typing.Literal doesn't match typing_extensions.Literal:
 # https://github.com/python/typing_extensions/pull/148
