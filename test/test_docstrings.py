@@ -216,3 +216,34 @@ def test_help_takes_value_from_docstring():
     assert get_attribute_docstring(Args, "verbose") == AttributeDocString(
         desc_from_cls_docstring="Display logs",
     )
+
+
+def test_class_docstring_less_indented_than_class_body():
+    """Test that the class docstring is ignored when its lines are less indented than the class.
+
+    In this case, `textwrap.dedent` can't remove the indentation of the class source, so it can't be
+    parsed with `ast`, and we fall back to removing `__doc__` from the source directly.
+    """
+
+    # fmt: off
+    @dataclass
+    class SomeClass:
+        """Some class.
+
+Parameters
+----------
+batch_size : int
+    _description_
+"""
+
+        # above
+        batch_size: int = 32  # side
+        """Below."""
+    # fmt: on
+
+    assert get_attribute_docstring(SomeClass, "batch_size") == AttributeDocString(
+        desc_from_cls_docstring="_description_",
+        comment_above="above",
+        comment_inline="side",
+        docstring_below="Below.",
+    )

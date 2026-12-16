@@ -5,6 +5,7 @@ from typing import Any, Optional, TypeVar, Union, overload
 
 from simple_parsing.helpers.fields import choice as _choice
 from simple_parsing.helpers.fields import field
+from simple_parsing.utils import _MISSING_TYPE
 
 from .priors import CategoricalPrior, LogUniformPrior, NormalPrior, Prior, UniformPrior
 
@@ -61,7 +62,7 @@ def uniform(
     min: Union[int, float],
     max: Union[int, float],
     discrete: bool = None,
-    default: Union[int, float, dataclasses._MISSING_TYPE] = dataclasses.MISSING,
+    default: Union[int, float, _MISSING_TYPE] = dataclasses.MISSING,
     strict: bool = False,
     shape: Union[int, tuple[int, ...]] = None,
     **kwargs,
@@ -170,7 +171,7 @@ def log_uniform(
     min: Union[int, float],
     max: Union[int, float],
     discrete: bool = False,
-    default: Union[int, float, dataclasses._MISSING_TYPE] = dataclasses.MISSING,
+    default: Union[int, float, _MISSING_TYPE] = dataclasses.MISSING,
     shape: Union[int, tuple[int, ...]] = None,
     **kwargs,
 ) -> Union[int, float]:
@@ -206,7 +207,7 @@ loguniform = log_uniform
 @wraps(_choice)
 def categorical(
     *choices: T,
-    default: Union[T, dataclasses._MISSING_TYPE] = dataclasses.MISSING,
+    default: Union[T, _MISSING_TYPE] = dataclasses.MISSING,
     probabilities: Union[list[float], dict[str, float]] = None,
     strict: bool = False,
     **kwargs: Any,

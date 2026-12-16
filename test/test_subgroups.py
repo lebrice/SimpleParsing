@@ -17,7 +17,12 @@ from simple_parsing import ArgumentParser, parse, subgroups
 from simple_parsing.wrappers.field_wrapper import ArgumentGenerationMode, NestedMode
 
 from .test_choice import Color
-from .testutils import TestSetup, raises_invalid_choice, raises_missing_required_arg
+from .testutils import (
+    TestSetup,
+    normalize_whitespace,
+    raises_invalid_choice,
+    raises_missing_required_arg,
+)
 
 TestClass = TypeVar("TestClass", bound=TestSetup)
 
@@ -123,7 +128,7 @@ class EnumsAsKeys(TestSetup):
     "dataclass_type, get_help_text_args, should_contain",
     [
         (AB, {}, ["--a_or_b {a,b}", "--a float"]),
-        (AB, {}, ["--a_or_b {a,b}       (default: a)", "--a float"]),
+        (AB, {}, ["--a_or_b {a,b} (default: a)", "--a float"]),
         (EnumsAsKeys, {}, ["--a_or_b {Color.red,Color.blue}", "--a float"]),
         (
             MultipleSubgroupsSameLevel,
@@ -133,7 +138,7 @@ class EnumsAsKeys(TestSetup):
         (
             MultipleSubgroupsDifferentLevel,
             {},
-            ["--ab_or_cd {ab,cd}", "--c_or_d {c,d}", "--e_or_f {e,f}", "--e bool"],
+            ["--ab_or_cd {ab,cd}", "--c_or_d {c,d}", "--e_or_f {e,f}", "--noe bool"],
         ),
     ],
 )
@@ -143,7 +148,7 @@ def test_help_string(
     should_contain: list[str],
 ):
     """Test that the arguments for the chosen subgroup are shown in the help string."""
-    help_text = dataclass_type.get_help_text(*get_help_text_args)
+    help_text = normalize_whitespace(dataclass_type.get_help_text(*get_help_text_args))
     for expected in should_contain:
         assert expected in help_text
 
@@ -486,14 +491,26 @@ def test_help_string_displays_default_factory_arguments(
     assert b_default_from_field != b_default_from_factory
 
     # Check that it doesn't use the default value from the field in the help text.
-    assert f"--a float (default: {a_default_from_field})" not in Foo.get_help_text("")
-    assert f"--a float (default: {a_default_from_field})" not in Foo.get_help_text("--a_or_b a")
-    assert f"--b str (default: {b_default_from_field})" not in Foo.get_help_text("--a_or_b b")
+    assert f"--a float (default: {a_default_from_field})" not in normalize_whitespace(
+        Foo.get_help_text("")
+    )
+    assert f"--a float (default: {a_default_from_field})" not in normalize_whitespace(
+        Foo.get_help_text("--a_or_b a")
+    )
+    assert f"--b str (default: {b_default_from_field})" not in normalize_whitespace(
+        Foo.get_help_text("--a_or_b b")
+    )
 
     # Check that it uses the default value from the factory in the help text.
-    assert f"--a float  (default: {a_default_from_factory})" in Foo.get_help_text("")
-    assert f"--a float  (default: {a_default_from_factory})" in Foo.get_help_text("--a_or_b a")
-    assert f"--b str  (default: {b_default_from_factory})" in Foo.get_help_text("--a_or_b b")
+    assert f"--a float (default: {a_default_from_factory})" in normalize_whitespace(
+        Foo.get_help_text("")
+    )
+    assert f"--a float (default: {a_default_from_factory})" in normalize_whitespace(
+        Foo.get_help_text("--a_or_b a")
+    )
+    assert f"--b str (default: {b_default_from_factory})" in normalize_whitespace(
+        Foo.get_help_text("--a_or_b b")
+    )
 
 
 def test_factory_is_only_called_once():
@@ -640,7 +657,7 @@ def test_subgroup_partial_with_nested_field():
     assert Config.setup("").foo.obj.a == 123
     assert Config.setup("--foo=default").foo.obj.a == 123
     assert Config.setup("--foo=simple").foo.obj.a == 0
-    assert "--a int       (default: 123)" in Config.get_help_text()
+    assert "--a int (default: 123)" in normalize_whitespace(Config.get_help_text())
 
 
 class Model:

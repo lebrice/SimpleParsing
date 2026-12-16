@@ -7,7 +7,7 @@ import inspect
 import warnings
 from collections import OrderedDict
 from collections.abc import Hashable, Iterable
-from dataclasses import _MISSING_TYPE, MISSING
+from dataclasses import MISSING
 from enum import Enum
 from logging import getLogger
 from typing import Any, Callable, TypeVar, overload
@@ -18,7 +18,7 @@ from simple_parsing.helpers.custom_actions import (
     DEFAULT_NEGATIVE_PREFIX,
     BooleanOptionalAction,
 )
-from simple_parsing.utils import DataclassT, str2bool
+from simple_parsing.utils import _MISSING_TYPE, DataclassT, str2bool
 
 # NOTE: backward-compatibility import because it was moved to a different file.
 from .subgroups import subgroups  # noqa: F401
@@ -146,7 +146,7 @@ def field(
             compare=compare,
             metadata=_metadata,
         )
-    elif not isinstance(default_factory, dataclasses._MISSING_TYPE):
+    elif default_factory is not MISSING:
         return dataclasses.field(
             default_factory=default_factory,
             init=init,

@@ -55,8 +55,23 @@ def test_bool_base_work(flag: str, expected_f: bool):
 def test_bool_args_in_help():
     prog = sys.argv[0].split("/")[-1]
     options = "options" if sys.version_info >= (3, 10) else "optional arguments"
-    assert Flags.get_help_text() == textwrap.dedent(
-        f"""\
+    if sys.version_info >= (3, 13):
+        # Python 3.13+ only shows the metavar once, which also changes the column alignment.
+        expected = f"""\
+        usage: {prog} [-h] -a bool [-b bool] [-c bool]
+
+        {options}:
+          -h, --help           show this help message and exit
+
+        Flags ['flags']:
+          Flags(a: bool, b: bool = True, c: bool = False)
+
+          -a, --a, --noa bool  an example required flag (defaults to False)
+          -b, --b, --nob bool  optional flag 'b'. (default: True)
+          -c, --c, --noc bool  optional flag 'c'. (default: False)
+        """
+    else:
+        expected = f"""\
         usage: {prog} [-h] -a bool [-b bool] [-c bool]
 
         {options}:
@@ -66,14 +81,13 @@ def test_bool_args_in_help():
           Flags(a: bool, b: bool = True, c: bool = False)
 
           -a bool, --a bool, --noa bool
-                                an example required flag (defaults to False) (default:
-                                None)
+                                an example required flag (defaults to False)
           -b bool, --b bool, --nob bool
                                 optional flag 'b'. (default: True)
           -c bool, --c bool, --noc bool
                                 optional flag 'c'. (default: False)
         """
-    )
+    assert Flags.get_help_text() == textwrap.dedent(expected)
 
 
 def test_bool_attributes_work():

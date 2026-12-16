@@ -4,8 +4,10 @@
 """
 from __future__ import annotations
 
+import ast
 import functools
 import inspect
+import textwrap
 
 # from inspect import
 from dataclasses import dataclass
@@ -130,14 +132,9 @@ def _get_attribute_docstring(dataclass: type, field_name: str) -> AttributeDocSt
             if param.arg_name == field_name:
                 desc_from_cls_docstring = param.description or ""
 
-    # NOTE: We want to skip the docstring lines.
-    # NOTE: Currently, we just remove the __doc__ from the source. It's perhaps a bit crude,
-    # but it works.
-    if dataclass.__doc__ and dataclass.__doc__ in source:
-        source = source.replace(dataclass.__doc__, "\n", 1)
-        # note: does this remove the whitespace though?
-
-    code_lines: list[str] = source.splitlines()
+    # NOTE: We want to skip the class docstring lines, so that the text in it (e.g. "a : int")
+    # isn't mistaken for a field definition.
+    code_lines: list[str] = _remove_class_docstring(source, dataclass.__doc__).splitlines()
     # the first line is the class definition (OR the decorator!), we skip it.
     start_line_index = 1
     # starting at the second line, there might be the docstring for the class.
@@ -163,6 +160,39 @@ def _get_attribute_docstring(dataclass: type, field_name: str) -> AttributeDocSt
                 desc_from_cls_docstring=desc_from_cls_docstring,
             )
     return None
+
+
+def _remove_class_docstring(source: str, class_doc: str | None) -> str:
+    """Blanks out the lines of the class docstring in the source code of a class.
+
+    We can't just look for `cls.__doc__` in the source, since starting with Python 3.13, the
+    compiler strips the common leading whitespace from docstrings, so `__doc__` might not appear
+    verbatim in the source anymore. Instead, we use the AST to find the docstring's lines.
+    """
+    if not class_doc:
+        return source
+    try:
+        module = ast.parse(textwrap.dedent(source))
+    except SyntaxError:
+        module = None
+    if (
+        module is not None
+        and module.body
+        and isinstance(class_def := module.body[0], ast.ClassDef)
+        and class_def.body
+        and isinstance(docstring_node := class_def.body[0], ast.Expr)
+        and isinstance(docstring_node.value, ast.Constant)
+        and isinstance(docstring_node.value.value, str)
+        and docstring_node.end_lineno is not None
+    ):
+        lines = source.splitlines()
+        # NOTE: line numbers in the AST are 1-based.
+        start, end = docstring_node.lineno - 1, docstring_node.end_lineno
+        return "\n".join(lines[:start] + [""] * (end - start) + lines[end:])
+    # Fallback: Remove the docstring if it appears verbatim in the source.
+    if class_doc in source:
+        return source.replace(class_doc, "\n", 1)
+    return source
 
 
 def _contains_field_definition(line: str) -> bool:
