@@ -152,7 +152,8 @@ def _get_attribute_docstring(dataclass: type, field_name: str) -> AttributeDocSt
             # we found the line with the definition of this field.
             comment_above = _get_comment_ending_at_line(code_lines, i - 1)
             comment_inline = _get_inline_comment_at_line(code_lines, i)
-            docstring_below = _get_docstring_starting_at_line(code_lines, i + 1)
+            docstring_start_line = _get_field_end_line(source, field_name) or i + 1
+            docstring_below = _get_docstring_starting_at_line(code_lines, docstring_start_line)
             return AttributeDocString(
                 comment_above,
                 comment_inline,
@@ -193,6 +194,31 @@ def _remove_class_docstring(source: str, class_doc: str | None) -> str:
     if class_doc in source:
         return source.replace(class_doc, "\n", 1)
     return source
+
+
+def _get_field_end_line(source: str, field_name: str) -> int | None:
+    """Returns the index of the first line after the field's (possibly multi-line) definition.
+
+    The AST line numbers are 1-based, so the `end_lineno` of the field's annotated assignment is
+    also the 0-based index of the line that follows it.
+    """
+    try:
+        module = ast.parse(textwrap.dedent(source))
+    except SyntaxError:
+        return None
+
+    if not module.body or not isinstance(module.body[0], ast.ClassDef):
+        return None
+
+    class_def = module.body[0]
+    for node in class_def.body:
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == field_name
+        ):
+            return node.end_lineno
+    return None
 
 
 def _contains_field_definition(line: str) -> bool:
