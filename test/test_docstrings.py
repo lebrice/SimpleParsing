@@ -247,3 +247,31 @@ batch_size : int
         comment_inline="side",
         docstring_below="Below.",
     )
+
+
+def test_docstrings_below_multiline_field_defaults():
+    @dataclass
+    class MultilineDefaults:
+        tuple_value: tuple[int, int] = (
+            1,
+            1,
+        )
+        """Tuple default docstring."""
+
+        factory_value: list[int] = field(
+            default_factory=list,
+        )
+        """Factory default docstring."""
+
+        following: str = "value"
+        """Following field docstring."""
+
+    assert get_attribute_docstring(MultilineDefaults, "tuple_value").docstring_below == (
+        "Tuple default docstring."
+    )
+    assert get_attribute_docstring(MultilineDefaults, "factory_value").docstring_below == (
+        "Factory default docstring."
+    )
+    assert get_attribute_docstring(MultilineDefaults, "following").docstring_below == (
+        "Following field docstring."
+    )
