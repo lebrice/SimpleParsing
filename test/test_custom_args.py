@@ -1,8 +1,9 @@
 import argparse
 import textwrap
+from collections import deque
 from dataclasses import dataclass
 
-from simple_parsing import ArgumentParser, DashVariant, field
+from simple_parsing import ArgumentParser, ConflictResolution, DashVariant, field
 
 from .testutils import (
     ArgumentGenerationMode,
@@ -33,6 +34,44 @@ def test_custom_args():
 
     foo = Foo.setup("--out /bob")
     assert foo.output_dir == "/bob"
+
+
+def test_custom_type_is_not_wrapped_twice():
+    class Value:
+        def __init__(self, text: str):
+            self.text = text
+
+    @dataclass
+    class Config(TestSetup):
+        direct: Value = Value("default")
+        converted: Value = field(type=str, default="raw")
+        factory: Value = field(default_factory=lambda: Value("factory"))
+
+    defaults = Config.setup("")
+    assert defaults.direct.text == "default"
+    assert defaults.factory.text == "factory"
+    parsed = Config.setup("--direct supplied --converted text")
+    assert parsed.direct.text == "supplied"
+    assert parsed.converted.text == "text"
+
+
+def test_custom_type_is_independent_across_parses_and_destinations():
+    @dataclass
+    class Config:
+        items: deque = field(default_factory=lambda: deque([memoryview(b"sample")]))
+
+    parser = ArgumentParser()
+    parser.add_arguments(Config, dest="config")
+    parser.parse_args([]).config.items.append("changed")
+    assert parser.parse_args([]).config.items == deque([memoryview(b"sample")])
+
+    merged = ArgumentParser(conflict_resolution=ConflictResolution.ALWAYS_MERGE)
+    merged.add_arguments(Config, dest="left")
+    merged.add_arguments(Config, dest="right")
+    for args in ([], ["--items", "x"]):
+        parsed = merged.parse_args(args)
+        assert parsed.left.items == parsed.right.items
+        assert parsed.left.items is not parsed.right.items
 
 
 def test_custom_action_args():
