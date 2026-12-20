@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import dataclasses
 import inspect
 import sys
@@ -513,14 +514,23 @@ class FieldWrapper(Wrapper):
                 return tuple(raw_parsed_value)
 
         elif self.type not in utils.builtin_types:
-            # TODO: what if we actually got an auto-generated parsing function?
             try:
+                if type(raw_parsed_value) is self.type:
+                    # Keep cached defaults and values shared across destinations independent
+                    # without passing an already parsed value back to its constructor.
+                    if self.is_reused or raw_parsed_value is self.default:
+                        try:
+                            return copy.deepcopy(raw_parsed_value)
+                        except Exception:
+                            # Some containers hold objects that cannot be deep-copied.
+                            return copy.copy(raw_parsed_value)
+                    return raw_parsed_value
                 # if the field has a weird type, we try to call it directly.
                 return self.type(raw_parsed_value)
             except Exception as e:
                 logger.debug(
-                    f"Unable to instantiate the field '{self.name}' of type "
-                    f"'{self.type}' by using the type as a constructor. "
+                    f"Unable to copy or instantiate the field '{self.name}' of type "
+                    f"'{self.type}'. "
                     f"Returning the raw parsed value instead "
                     f"({raw_parsed_value}, of type {type(raw_parsed_value)}). "
                     f"(Caught Exception: {e})"
