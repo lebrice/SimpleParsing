@@ -80,9 +80,11 @@ class ConflictResolver:
 
         conflict = self.get_conflict(wrappers_flat)
 
-        # current and maximum number of attempts. When reached, raises an error.
-        cur_attempts = 0
+        # Independent conflicts should not consume each other's retry limit.
+        attempts: dict[frozenset[FieldWrapper], int] = defaultdict(int)
         while conflict:
+            group = frozenset(conflict.wrappers)
+            attempts[group] += 1
             message: str = (
                 "The following wrappers are in conflict, as they share the "
                 + f"'{conflict.option_string}' option string:"
@@ -91,21 +93,7 @@ class ConflictResolver:
             )
             logger.debug(message)
 
-            if self.conflict_resolution == ConflictResolution.NONE:
-                raise ConflictResolutionError(message)
-
-            elif self.conflict_resolution == ConflictResolution.EXPLICIT:
-                self._fix_conflict_explicit(conflict)
-
-            elif self.conflict_resolution == ConflictResolution.ALWAYS_MERGE:
-                wrappers_flat = self._fix_conflict_merge(conflict, wrappers_flat)
-
-            elif self.conflict_resolution == ConflictResolution.AUTO:
-                self._fix_conflict_auto(conflict)
-
-            conflict = self.get_conflict(wrappers_flat)
-            cur_attempts += 1
-            if cur_attempts == self.max_attempts:
+            if attempts[group] > self.max_attempts:
                 raise ConflictResolutionError(
                     f"Reached maximum number of attempts ({self.max_attempts}) "
                     "while trying to solve the conflicting argument names. "
@@ -121,6 +109,20 @@ class ConflictResolver:
                     "&template=bug_report.md"
                     "&title=BUG: ConflictResolutionError"
                 )
+
+            if self.conflict_resolution == ConflictResolution.NONE:
+                raise ConflictResolutionError(message)
+
+            elif self.conflict_resolution == ConflictResolution.EXPLICIT:
+                self._fix_conflict_explicit(conflict)
+
+            elif self.conflict_resolution == ConflictResolution.ALWAYS_MERGE:
+                wrappers_flat = self._fix_conflict_merge(conflict, wrappers_flat)
+
+            elif self.conflict_resolution == ConflictResolution.AUTO:
+                self._fix_conflict_auto(conflict)
+
+            conflict = self.get_conflict(wrappers_flat)
 
         assert not self._conflict_exists(wrappers_flat)
         return wrappers_flat
