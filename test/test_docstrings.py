@@ -247,3 +247,76 @@ batch_size : int
         comment_inline="side",
         docstring_below="Below.",
     )
+
+
+def test_docstring_below_multiline_field():
+    """Test to reproduce issue 383: https://github.com/lebrice/SimpleParsing/issues/383."""
+
+    # fmt: off
+    @dataclass
+    class SomeClass(TestSetup):
+        """Some class."""
+
+        a: int = 1
+        """docstring a"""
+        # above b
+        b: tuple[int, int] = (  # inline b
+            1,
+
+            # a comment inside the value
+            1,
+        )
+        """docstring b"""
+        c: tuple[
+            int, int
+        ] = field(
+            default=(1, 2),
+        )
+
+        """Multiline
+        docstring c"""
+        d: str = """some
+        value"""
+        """docstring d"""
+        e: tuple[int, int] = (
+            1,
+            1,
+        )
+        f: int = 1
+        """docstring f"""
+    # fmt: on
+
+    def docstring_below(field_name: str) -> str:
+        return get_attribute_docstring(SomeClass, field_name).docstring_below
+
+    assert get_attribute_docstring(SomeClass, "b") == AttributeDocString(
+        comment_above="above b", comment_inline="inline b", docstring_below="docstring b"
+    )
+    assert docstring_below("a") == "docstring a"
+    assert docstring_below("c") == "Multiline\ndocstring c"
+    assert docstring_below("d") == "docstring d"
+    # The docstring of the next field isn't mistaken for the docstring of this one.
+    assert docstring_below("e") == ""
+    assert docstring_below("f") == "docstring f"
+
+    assert "docstring b" in SomeClass.get_help_text()
+
+
+def test_docstring_below_multiline_field_with_unindented_string():
+    """Nested dataclasses with an unindented multiline string still parse via AST."""
+
+    # fmt: off
+    @dataclass
+    class NestedClass(TestSetup):
+        raw: str = """first line
+unindented continuation"""
+        """docstring raw"""
+        pair: tuple[int, int] = (
+            1,
+            2,
+        )
+        """docstring pair"""
+    # fmt: on
+
+    assert get_attribute_docstring(NestedClass, "raw").docstring_below == "docstring raw"
+    assert get_attribute_docstring(NestedClass, "pair").docstring_below == "docstring pair"
