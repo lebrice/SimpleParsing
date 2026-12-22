@@ -134,7 +134,8 @@ def _get_attribute_docstring(dataclass: type, field_name: str) -> AttributeDocSt
 
     # NOTE: We want to skip the class docstring lines, so that the text in it (e.g. "a : int")
     # isn't mistaken for a field definition.
-    code_lines: list[str] = _remove_class_docstring(source, dataclass.__doc__).splitlines()
+    code = _remove_class_docstring(source, dataclass.__doc__)
+    code_lines: list[str] = code.splitlines()
     # the first line is the class definition (OR the decorator!), we skip it.
     start_line_index = 1
     # starting at the second line, there might be the docstring for the class.
@@ -152,7 +153,9 @@ def _get_attribute_docstring(dataclass: type, field_name: str) -> AttributeDocSt
             # we found the line with the definition of this field.
             comment_above = _get_comment_ending_at_line(code_lines, i - 1)
             comment_inline = _get_inline_comment_at_line(code_lines, i)
-            docstring_below = _get_docstring_starting_at_line(code_lines, i + 1)
+            # NOTE: The field definition can span multiple lines.
+            end_line = _get_field_definition_end_lines(code).get(i, i)
+            docstring_below = _get_docstring_starting_at_line(code_lines, end_line + 1)
             return AttributeDocString(
                 comment_above,
                 comment_inline,
@@ -193,6 +196,39 @@ def _remove_class_docstring(source: str, class_doc: str | None) -> str:
     if class_doc in source:
         return source.replace(class_doc, "\n", 1)
     return source
+
+
+@functools.lru_cache(2048)
+def _get_field_definition_end_lines(code: str) -> dict[int, int]:
+    """Maps the index of the first line of each field definition to the index of its last line.
+
+    Returns an empty dictionary if the source code of the class can't be parsed.
+    """
+    line_offset = 0
+    try:
+        module = ast.parse(textwrap.dedent(code))
+        body = module.body
+    except SyntaxError:
+        try:
+            # Nested classes with an unindented multiline string literal cannot
+            # be dedented cleanly; wrap the indented source in a synthetic block.
+            module = ast.parse("if True:\n" + code)
+        except SyntaxError:
+            return {}
+        line_offset = 1
+        body = (
+            module.body[0].body
+            if module.body and isinstance(module.body[0], ast.If)
+            else []
+        )
+    if not body or not isinstance(class_def := body[0], ast.ClassDef):
+        return {}
+    # NOTE: line numbers in the AST are 1-based.
+    return {
+        node.lineno - 1 - line_offset: node.end_lineno - 1 - line_offset
+        for node in class_def.body
+        if isinstance(node, ast.AnnAssign) and node.end_lineno is not None
+    }
 
 
 def _contains_field_definition(line: str) -> bool:
