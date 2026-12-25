@@ -524,7 +524,7 @@ class ArgumentParser(argparse.ArgumentParser):
         """Resolve potential conflicts, resolve subgroups, and add all the arguments."""
         logger.debug("\nPREPROCESSING\n")
 
-        if self._preprocessing_done:
+        if self._preprocessing_done or not self._wrappers:
             return
 
         args = list(args)

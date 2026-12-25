@@ -47,6 +47,20 @@ def test_basic_optional_argument(simple_attribute, silent):
     assert isinstance(actual.some_attribute, some_type)
 
 
+def test_help_after_adding_first_dataclass(capsys):
+    @dataclass
+    class Config:
+        epochs: int = 1
+
+    parser = ArgumentParser()
+    parser.parse_known_args([])
+    parser.add_arguments(Config, dest="config")
+
+    parser.print_help()
+    assert "--epochs" in capsys.readouterr().out
+    assert parser.parse_args(["--epochs", "3"]).config == Config(epochs=3)
+
+
 def test_works_fine_with_other_argparse_arguments(simple_attribute, silent):
     some_type, passed_value, expected_value = simple_attribute
 

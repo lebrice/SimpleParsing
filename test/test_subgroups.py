@@ -192,6 +192,20 @@ def test_parse(dataclass_type: type[TestClass], args: str, expected: TestClass):
     assert dataclass_type.setup(args) == expected
 
 
+def test_add_subgroups_after_parse_known_args():
+    parser = ArgumentParser()
+    parser.add_argument("--mode")
+    args = ["--mode", "train", "--a_or_b", "b", "--b", "custom"]
+    known, remaining = parser.parse_known_args(args)
+    assert known.mode == "train"
+    assert remaining == args[2:]
+
+    parser.add_arguments(AB, dest="config")
+    parsed = parser.parse_args(args)
+    assert parsed.mode == "train"
+    assert parsed.config == AB(a_or_b=B(b="custom"))
+
+
 def test_subgroup_choice_is_saved_on_namespace():
     """Test for https://github.com/lebrice/SimpleParsing/issues/139.
 
