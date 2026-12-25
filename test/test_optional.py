@@ -154,3 +154,43 @@ def test_optional_positional():
 
     assert Foo.setup("") == Foo(a=None)
     assert Foo.setup("1") == Foo(a=1)
+
+
+@dataclass
+class Feature:
+    path: str
+    name: str = field(init=False)
+
+    def __post_init__(self):
+        self.name = self.path.rsplit("/", 1)[-1]
+
+
+@dataclass
+class Data:
+    feature: Feature
+    name: str = "data"
+
+
+@dataclass
+class Datamodule(TestSetup):
+    name: str = "datamodule"
+    data: Optional[Data] = None
+
+
+@pytest.mark.parametrize(
+    "args, expected_data",
+    [
+        ("", None),
+        ("--datamodule.name foo", None),
+        ("--data.feature.path /a/b", Data(feature=Feature(path="/a/b"))),
+    ],
+)
+def test_dataclass_nested_in_optional(args: str, expected_data: Optional[Data]):
+    """The dataclasses inside an unset optional one aren't created, and passing only a nested
+    argument creates the optional one (https://github.com/lebrice/SimpleParsing/issues/358).
+    """
+    parser = ArgumentParser(argument_generation_mode=simple_parsing.ArgumentGenerationMode.NESTED)
+    parser.add_arguments(Datamodule, dest="datamodule")
+    args = args.replace("--data.", "--datamodule.data.")
+    config: Datamodule = parser.parse_args(args.split()).datamodule
+    assert config.data == expected_data

@@ -841,6 +841,9 @@ class ArgumentParser(argparse.ArgumentParser):
         )
         assert len(sorted_dc_wrappers) == len(set(sorted_dc_wrappers))
 
+        # Destinations under an `Optional` dataclass field for which nothing was passed.
+        unset_destinations = _unset_optional_destinations(wrappers, constructor_arguments)
+
         for dc_wrapper in sorted_dc_wrappers:
             logger.debug(f"Instantiating the wrapper with destinations {dc_wrapper.destinations}")
 
@@ -859,10 +862,10 @@ class ArgumentParser(argparse.ArgumentParser):
                     else:
                         # Don't create the dataclass instance. Instead, keep the value as a dict.
                         value_for_dataclass_field = constructor_args
+                elif destination in unset_destinations:
+                    value_for_dataclass_field = None
                 else:
-                    value_for_dataclass_field = _create_dataclass_instance(
-                        dc_wrapper, constructor, constructor_args
-                    )
+                    value_for_dataclass_field = constructor(**constructor_args)
 
                 if argparse.SUPPRESS in dc_wrapper.defaults and value_for_dataclass_field is None:
                     logger.debug(
@@ -1134,30 +1137,34 @@ def _unflatten_wrappers(wrappers: list[DataclassWrapper]) -> list[DataclassWrapp
     return [w for w in wrappers if w.parent is None]
 
 
-def _create_dataclass_instance(
-    wrapper: DataclassWrapper[DataclassT],
-    constructor: Callable[..., DataclassT],
-    constructor_args: dict[str, Any],
-) -> DataclassT | None:
-    # Check if the dataclass annotation is marked as Optional.
-    # In this case, if no arguments were passed, and the default value is None, then return
-    # None.
-    # TODO: (BUG!) This doesn't distinguish the case where the defaults are passed via the
-    # command-line from the case where no arguments are passed at all!
-    if wrapper.optional and wrapper.default is None:
-        for field_wrapper in wrapper.fields:
-            arg_value = constructor_args[field_wrapper.name]
-            default_value = field_wrapper.default
-            logger.debug(
-                f"field {field_wrapper.name}, arg value: {arg_value}, "
-                f"default value: {default_value}"
-            )
-            if arg_value != default_value:
-                # Value is not the default value, so an argument must have been passed.
-                # Break, and return the instance.
-                break
-        else:
-            logger.debug(f"All fields for {wrapper.dest} were either at their default, or None.")
-            return None
-    logger.debug(f"Calling constructor: {constructor}(**{constructor_args})")
-    return constructor(**constructor_args)
+def _unset_optional_destinations(
+    wrappers: list[DataclassWrapper],
+    constructor_arguments: dict[str, dict[str, Any]],
+) -> set[str]:
+    """Returns the destinations of the dataclasses that shouldn't be created.
+
+    An `Optional` dataclass field with a default of None stays None when none of the arguments of
+    that dataclass, or of the dataclasses nested inside it, were passed. The nested dataclasses
+    aren't created either, since their required fields would be None.
+    """
+
+    def _subtree(wrapper: DataclassWrapper, destination: str):
+        yield wrapper, destination
+        for child in wrapper._children:
+            yield from _subtree(child, f"{destination}.{child.name}")
+
+    unset_destinations: set[str] = set()
+    for wrapper in wrappers:
+        if not (wrapper.optional and wrapper.default is None):
+            continue
+        for destination in wrapper.destinations:
+            subtree = list(_subtree(wrapper, destination))
+            # Fields without a value here (e.g. `init=False`) count as being at their default.
+            if all(
+                constructor_arguments.get(dest, {}).get(field_wrapper.name, field_wrapper.default)
+                == field_wrapper.default
+                for nested_wrapper, dest in subtree
+                for field_wrapper in nested_wrapper.fields
+            ):
+                unset_destinations.update(dest for _, dest in subtree)
+    return unset_destinations
