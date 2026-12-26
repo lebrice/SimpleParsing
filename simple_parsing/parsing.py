@@ -169,6 +169,17 @@ class ArgumentParser(argparse.ArgumentParser):
             add_config_path_arg = bool(config_path)
         self.add_config_path_arg = add_config_path_arg
 
+    def add_subparsers(self, **kwargs):
+        """Use the parent's option generation settings as defaults for subcommands."""
+        if "parser_class" not in kwargs:
+            kwargs["parser_class"] = functools.partial(
+                type(self),
+                add_option_string_dash_variants=self.add_option_string_dash_variants,
+                argument_generation_mode=self.argument_generation_mode,
+                nested_mode=self.nested_mode,
+            )
+        return super().add_subparsers(**kwargs)
+
     # TODO: Remove, since the base class already has nicer type hints.
     def add_argument(
         self,

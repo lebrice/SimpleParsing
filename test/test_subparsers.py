@@ -318,3 +318,29 @@ if __name__ == "__main__":
     print(prog)
     print(prog.execute())
     exit()
+
+
+def test_generated_subparser_inherits_dash_variants():
+    options = GlobalOptions.setup(
+        "--global-arg test train --train-path ./data",
+        add_option_string_dash_variants=simple_parsing.DashVariant.DASH,
+    )
+    assert options.global_arg == "test"
+    assert options.mode.train_path == Path("data")
+
+
+def test_subparser_option_defaults_can_be_overridden():
+    parser = ArgumentParser(add_option_string_dash_variants=simple_parsing.DashVariant.DASH)
+    commands = parser.add_subparsers()
+    train = commands.add_parser("train")
+    assert train.add_option_string_dash_variants == simple_parsing.DashVariant.DASH
+    valid = commands.add_parser(
+        "valid", add_option_string_dash_variants=simple_parsing.DashVariant.AUTO
+    )
+    assert valid.add_option_string_dash_variants == simple_parsing.DashVariant.AUTO
+
+
+def test_explicit_subparser_class_is_respected():
+    parser = ArgumentParser(add_option_string_dash_variants=simple_parsing.DashVariant.DASH)
+    commands = parser.add_subparsers(parser_class=argparse.ArgumentParser)
+    assert type(commands.add_parser("train")) is argparse.ArgumentParser

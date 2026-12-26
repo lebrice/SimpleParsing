@@ -1006,7 +1006,6 @@ class FieldWrapper(Wrapper):
             title=self.name,
             description=self.help,
             dest=self.dest,
-            parser_class=type(parser),
             required=(default_value is dataclasses.MISSING),
         )
 
