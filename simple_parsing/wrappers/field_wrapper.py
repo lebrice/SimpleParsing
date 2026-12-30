@@ -6,6 +6,7 @@ import inspect
 import sys
 import typing
 from collections.abc import Hashable
+from copy import copy
 from enum import Enum, auto
 from logging import getLogger
 from typing import Any, Callable, ClassVar, Union, cast
@@ -720,6 +721,7 @@ class FieldWrapper(Wrapper):
         if it has a default value
         """
 
+        per_destination = False
         if self._default is not None:
             # If a default value was set manually from the outside (e.g. from the DataclassWrapper)
             # then use that value.
@@ -748,6 +750,7 @@ class FieldWrapper(Wrapper):
                 default = defaults[0]
             else:
                 default = defaults
+                per_destination = True
         # Try to get the default from the field, if possible.
         elif self.field.default is not dataclasses.MISSING:
             default = self.field.default
@@ -776,11 +779,11 @@ class FieldWrapper(Wrapper):
         if self.is_reused and default is not None:
             n_destinations = len(self.destinations)
             assert n_destinations >= 1
-            # BUG: This second part (the `or` part) is weird. Probably only applies when using
-            # Lists of lists with the Reuse option, which is most likely not even supported..
-            if utils.is_tuple_or_list(self.field.type) and len(default) != n_destinations:
-                # The field is of a list type field,
-                default = [default] * n_destinations
+            # A field default is one container, even when its length happens to
+            # match the number of destinations. Only merged parent instances
+            # supply a separate default for each destination.
+            if (self.is_list or self.is_tuple) and not per_destination:
+                default = [copy(default) for _ in range(n_destinations)]
             elif not isinstance(default, list):
                 default = [default] * n_destinations
             assert len(default) == n_destinations, (

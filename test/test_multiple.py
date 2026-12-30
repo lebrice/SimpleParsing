@@ -1,9 +1,12 @@
 import argparse
 from collections.abc import Container
+from copy import copy
 from dataclasses import dataclass, field
 from typing import Any, Union
 
-from simple_parsing import ArgumentParser
+import pytest
+
+from simple_parsing import ArgumentParser, ConflictResolution
 
 from .testutils import TestSetup, exits_and_writes_to_stderr, parametrize, raises, xfail
 
@@ -140,24 +143,45 @@ def test_parse_multiple_with_arg_name_without_arg_value(container_type: type, it
         _ = SomeClass.setup_multiple(3, "--a")
 
 
-@xfail(reason="BUG: When # of instances to parse is equal to item count in default value.")
 @parametrize("num_instances", [1, 2, 3, 5])
 @parametrize(
     "container_type, default_value",
     [
         (list[str], ["1", "2", "3"]),
         (list[str], ["1", "2"]),
-        (tuple[str, int], ["1", 2]),
+        (tuple[str, int], ("1", 2)),
         (list[Union[str, bool]], ["1", False]),
     ],
 )
 def test_parse_multiple_containers_default_value(
-    num_instances: int, container_type: type[Container], default_value: Container
+    num_instances: int,
+    container_type: type[Container],
+    default_value: Container,
+    request: pytest.FixtureRequest,
 ):
+    if num_instances == 1 and container_type == list[Union[str, bool]]:
+        request.node.add_marker(xfail(reason="A single list uses the union as the argparse type"))
+
     @dataclass
     class SomeClass(TestSetup):
-        a: container_type = field(default_factory=lambda: default_value.copy())  # type: ignore
+        a: container_type = field(default_factory=lambda: copy(default_value))  # type: ignore
         """Some docstring for attribute 'a'."""
 
     values = list(SomeClass.setup_multiple(num_instances))
     assert values == [SomeClass(default_value) for i in range(num_instances)]
+    if isinstance(default_value, list):
+        assert len({id(value.a) for value in values}) == num_instances
+
+
+def test_merged_explicit_list_defaults_stay_separate():
+    @dataclass
+    class Config:
+        sizes: list[int]
+
+    parser = ArgumentParser(conflict_resolution=ConflictResolution.ALWAYS_MERGE)
+    parser.add_arguments(Config, "first", default=Config([1, 2]))
+    parser.add_arguments(Config, "second", default=Config([3, 4]))
+
+    args = parser.parse_args([])
+    assert args.first.sizes == [1, 2]
+    assert args.second.sizes == [3, 4]
