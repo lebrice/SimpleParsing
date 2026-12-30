@@ -1,11 +1,13 @@
 """Tests for config-path option."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 
 import pytest
 
+from simple_parsing import Serializable
 from simple_parsing.parsing import ArgumentParser, parse
 
 
@@ -53,3 +55,37 @@ def test_config_path_same_as_dst_error():
     """Raise an error if add_config_path_arg and dest are the equal."""
     with pytest.raises(ValueError, match="`add_config_path_arg` cannot be the same as `dest`."):
         parse(BarConf, dest="boo", add_config_path_arg="boo")
+
+
+class Color(Enum):
+    RED = "r"
+    BLUE = "b"
+
+
+class StringColor(str, Enum):
+    RED = "r"
+    BLUE = "b"
+
+
+@pytest.mark.parametrize("color_type", [Color, StringColor])
+def test_config_path_roundtrips_enum_lists(tmp_path: Path, color_type):
+    pytest.importorskip("yaml")
+
+    @dataclass
+    class Config(Serializable):
+        colors: list[color_type] = field(default_factory=lambda: [color_type.RED])
+
+    path = tmp_path / "colors.yaml"
+    expected = Config(colors=[color_type.BLUE, color_type.RED])
+    expected.save(path)
+    loaded = parse(Config, args=["--config_path", str(path)], add_config_path_arg=True)
+    assert loaded == expected
+    assert loaded.colors[0] is color_type.BLUE
+
+    override = parse(
+        Config,
+        args=["--config_path", str(path), "--colors", "RED"],
+        add_config_path_arg=True,
+    )
+    assert override.colors == [color_type.RED]
+    assert override.colors[0] is color_type.RED

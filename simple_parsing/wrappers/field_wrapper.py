@@ -499,9 +499,18 @@ class FieldWrapper(Wrapper):
 
         elif self.is_list:
             if isinstance(raw_parsed_value, tuple):
-                return list(raw_parsed_value)
-            else:
-                return raw_parsed_value
+                raw_parsed_value = list(raw_parsed_value)
+            # argparse applies the item parser to CLI arguments, but not to
+            # list defaults read from a config file.
+            item_type = utils.get_item_type(self.type)
+            if utils.is_enum(item_type) and isinstance(raw_parsed_value, list):
+                return [
+                    item_type[item]
+                    if isinstance(item, str) and not isinstance(item, Enum)
+                    else item
+                    for item in raw_parsed_value
+                ]
+            return raw_parsed_value
 
         elif self.is_subparser:
             return raw_parsed_value
