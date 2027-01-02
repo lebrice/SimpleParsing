@@ -318,16 +318,30 @@ class ArgumentParser(argparse.ArgumentParser):
                 argument_generation_mode=FieldWrapper.argument_generation_mode,
                 nested_mode=FieldWrapper.nested_mode,
             )
+            # Use "append" so that repeating the argument (e.g.
+            # `--config_path a.yml --config_path b.yml`) collects the files
+            # from every occurrence instead of silently keeping only the last.
             temp_parser.add_argument(
                 f"--{config_path_name}",
                 type=Path,
                 nargs="*",
-                default=self.config_path,
+                action="append",
+                default=None,
                 help="Path to a config file containing default values to use.",
             )
             args_with_config_path, args = temp_parser.parse_known_args(args)
-            config_path = getattr(args_with_config_path, config_path_name.replace("-", "_"))
+            config_path_occurrences = getattr(
+                args_with_config_path, config_path_name.replace("-", "_")
+            )
 
+            if config_path_occurrences is None:
+                config_path = self.config_path
+            else:
+                config_path = [
+                    config_file
+                    for occurrence in config_path_occurrences
+                    for config_file in occurrence
+                ]
             if config_path is not None:
                 config_paths = config_path if isinstance(config_path, list) else [config_path]
                 for config_file in config_paths:
