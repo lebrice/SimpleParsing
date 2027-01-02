@@ -53,3 +53,40 @@ def test_config_path_same_as_dst_error():
     """Raise an error if add_config_path_arg and dest are the equal."""
     with pytest.raises(ValueError, match="`add_config_path_arg` cannot be the same as `dest`."):
         parse(BarConf, dest="boo", add_config_path_arg="boo")
+
+
+@dataclass
+class TwoFieldConf:
+    name: str = "hi"
+    count: int = 1
+
+
+def test_repeated_config_path_arg_keeps_every_file(tmp_path: Path):
+    """Repeating --config_path must not silently drop earlier files."""
+    first = tmp_path / "first.json"
+    first.write_text(json.dumps({"name": "from-first"}))
+    second = tmp_path / "second.json"
+    second.write_text(json.dumps({"count": 7}))
+
+    conf = parse(
+        TwoFieldConf,
+        args=["--config_path", str(first), "--config_path", str(second)],
+        add_config_path_arg=True,
+    )
+    assert conf.name == "from-first"
+    assert conf.count == 7
+
+
+def test_single_config_path_arg_with_two_files(tmp_path: Path):
+    first = tmp_path / "first.json"
+    first.write_text(json.dumps({"name": "from-first"}))
+    second = tmp_path / "second.json"
+    second.write_text(json.dumps({"count": 7}))
+
+    conf = parse(
+        TwoFieldConf,
+        args=["--config_path", str(first), str(second)],
+        add_config_path_arg=True,
+    )
+    assert conf.name == "from-first"
+    assert conf.count == 7
